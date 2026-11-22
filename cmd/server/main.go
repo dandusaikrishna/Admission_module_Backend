@@ -109,20 +109,26 @@ func main() {
 	}
 }
 
-// findProjectRoot walks up from start and returns the first directory containing go.mod
-func findProjectRoot(start string) string {
+// findProjectRoot walks up from start and returns the first directory containing go.mod.
+func findProjectRoot(start string) (string, error) {
 	dir := start
+
 	for {
-		// check for go.mod
-		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
-			return dir
+		goModPath := filepath.Join(dir, "go.mod")
+
+		if _, err := os.Stat(goModPath); err == nil {
+			return dir, nil
+		} else if !os.IsNotExist(err) {
+			return "", fmt.Errorf("stat %q: %w", goModPath, err)
 		}
-		// move up
+
 		parent := filepath.Dir(dir)
-		if parent == dir || strings.HasSuffix(dir, ":\\") || parent == "" {
+		if parent == dir || strings.HasSuffix(dir, `:\`) || parent == "" {
 			break
 		}
+
 		dir = parent
 	}
-	return ""
+
+	return "", fmt.Errorf("could not locate project root (go.mod) from %s", start)
 }
