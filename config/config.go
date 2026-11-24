@@ -30,8 +30,7 @@ var AppConfig Config
 
 func LoadConfig() {
 	envLocations := []string{
-		".env",              
-		"config/.env",      
+		".env",                
 		"../config/.env",   
 		// "../../config/.env", 
 	}
