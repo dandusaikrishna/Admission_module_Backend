@@ -4,7 +4,7 @@
 
 **Base URL:** `http://localhost:8000`  
 **Version:** 2.2.0  
-**Last Updated:** Oct 21, 2026 (Payment Restrictions Update)  
+**Last Updated:** Nov 26, 2026 (Payment Restrictions Update)  
 **Go Version:** 1.24  
 **Database:** PostgreSQL 12+  
 **Message Broker:** Apache Kafka  
