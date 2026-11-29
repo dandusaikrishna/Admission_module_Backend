@@ -34,6 +34,10 @@ The Admission Module is a comprehensive Go-based REST API service for managing s
 
 ## Screenshots
 
+
+### UI
+<img width="1512" height="982" alt="Screenshot 2026-11-30 at 12 21 39 AM" src="https://github.com/user-attachments/assets/4f4656af-e866-4d87-b0cd-c0693845a30f" />
+
 ### Payment Interfaces
 <img width="1360" height="640" alt="Payment Page" src="https://github.com/user-attachments/assets/7d1c6817-8e2e-4b35-b2e6-aa9b9eadcea0" />
 
