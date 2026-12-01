@@ -374,53 +374,6 @@ docker run -p 8080:8080 \
 
 ## Testing
 
-### Using cURL
-
-**Create Lead:**
-```bash
-curl -X POST http://localhost:8080/create-lead \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "John Doe",
-    "email": "john@example.com",
-    "phone": "+919876543210",
-    "education": "B.Tech",
-    "lead_source": "website"
-  }'
-```
-
-**Get All Leads:**
-```bash
-curl http://localhost:8080/leads
-```
-
-**Upload Leads (Excel):**
-```bash
-curl -X POST http://localhost:8080/upload-leads \
-  -F "file=@leads.xlsx"
-```
-
-**Initiate Payment:**
-```bash
-curl -X POST http://localhost:8080/initiate-payment \
-  -H "Content-Type: application/json" \
-  -d '{
-    "student_id": 1,
-    "payment_type": "REGISTRATION"
-  }'
-```
-
-**Verify Payment:**
-```bash
-curl -X POST http://localhost:8080/verify-payment \
-  -H "Content-Type: application/json" \
-  -d '{
-    "order_id": "order_Rh9Vc899yylv78",
-    "payment_id": "pay_Rh9Vc899yylv78",
-    "razorpay_signature": "9ef4dffbfd84f1318f6739a3ce19f9d85851857ae648f114332d8401e0949a3d"
-  }'
-```
-
 ### Using Postman
 1. Import `POSTMAN_COLLECTION.json`
 2. Set environment variables
