@@ -382,43 +382,6 @@ docker run -p 8080:8080 \
 
 ---
 
-## Troubleshooting
-
-### Services Won't Start
-```bash
-# Check containers
-docker ps -a
-
-# View logs
-docker logs -f <container-name>
-
-# Restart services
-docker-compose restart
-```
-
-### Database Connection Failed
-- Verify PostgreSQL is running: `docker exec postgres psql -U postgres -c "SELECT 1"`
-- Check `DB_HOST`, `DB_PORT`, credentials in `.env`
-- Ensure database exists: `CREATE DATABASE admission_db;`
-
-### Kafka Consumer Not Processing Events
-- Check Kafka is running: `docker exec -it kafka bash`
-- List topics: `kafka-topics.sh --list --bootstrap-server localhost:9092`
-- Check logs: `go run ./cmd/server 2>&1 | grep -i kafka`
-
-### Emails Not Sending
-- Verify SMTP credentials in `.env`
-- Check Gmail: Enable "Less Secure App Access" or use app password
-- Check logs for SMTP errors
-- Verify Kafka consumer is running
-
-### Payment Verification Fails
-- Verify Razorpay credentials (test mode)
-- Check webhook logs in Razorpay dashboard
-- Ensure signature validation is correct
-
----
-
 ## Support & Documentation
 
 - **Full API Reference:** See `API_DOCUMENTATION.md`
