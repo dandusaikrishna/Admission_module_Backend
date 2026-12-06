@@ -47,7 +47,6 @@ type Logger struct {
 	writer io.Writer
 }
 
-// Config holds the configuration for the logger
 type Config struct {
 	Level        Level
 	Output       io.Writer
