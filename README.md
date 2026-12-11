@@ -393,5 +393,5 @@ docker run -p 8080:8080 \
 ## License
 This project is proprietary and confidential.
 
-**Last Updated:** November 26, 2025  
-**Version:** 2.1.0
+**Last Updated:** December 11, 2026  
+**Version:** 3.1.0
