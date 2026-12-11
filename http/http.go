@@ -1,6 +1,7 @@
 package http
 
 import (
+	"admission-module/db"
 	"admission-module/http/handlers"
 	"admission-module/http/middleware"
 	"admission-module/services"
@@ -62,7 +63,8 @@ func SetupRoutes() {
 
 	// Interview & Application APIs
 	http.HandleFunc("/schedule-meet", middleware.EnableCORS(handlers.ScheduleMeet))
-	http.HandleFunc("/application-action", middleware.EnableCORS(handlers.ApplicationAction))
+	applicationService := services.NewApplicationService(services.NewSQLApplicationRepository(db.DB))
+	http.Handle("/application-action", middleware.EnableCORS(handlers.ApplicationActionHandler(applicationService)))
 
 	// DLQ Management APIs
 	http.HandleFunc("/api/dlq/messages", middleware.EnableCORS(handlers.GetDLQMessages))
