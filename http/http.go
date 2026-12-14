@@ -1,74 +1,79 @@
 package http
 
 import (
-	"admission-module/db"
+	"net/http"
+
 	"admission-module/http/handlers"
 	"admission-module/http/middleware"
 	"admission-module/services"
-	"log"
-	"net/http"
-	"os"
-	"path/filepath"
-	"strings"
 )
 
-// SetupRoutes configures all HTTP routes and middleware
+const (
+	staticDir    = "static"
+	staticPrefix = "/static/"
+)
+
+// SetupRoutes configures all HTTP routes and middleware.
 func SetupRoutes() {
-	// Serve static files
-	staticDir := "static"
-	absStaticDir, err := filepath.Abs(staticDir)
-	if err != nil {
-		log.Fatal("Error getting absolute path for static directory:", err)
-	}
+	registerStaticRoutes()
+	registerLeadRoutes()
+	registerCourseRoutes()
+	registerCounsellorRoutes()
+	registerPaymentRoutes()
+	registerApplicationRoutes()
+	registerDLQRoutes()
+}
 
-	http.HandleFunc("/static/", func(w http.ResponseWriter, r *http.Request) {
-		requestedFile := filepath.Join(absStaticDir, strings.TrimPrefix(r.URL.Path, "/static/"))
+// handleWithCORS registers a handler on the default mux, wrapped in CORS middleware.
+func handleWithCORS(pattern string, handler http.HandlerFunc) {
+	http.HandleFunc(pattern, middleware.EnableCORS(handler))
+}
 
-		if _, err := os.Stat(requestedFile); os.IsNotExist(err) {
-			http.NotFound(w, r)
-			return
-		}
+func registerStaticRoutes() {
+	fileServer := http.StripPrefix(staticPrefix, http.FileServer(http.Dir(staticDir)))
+	handleWithCORS(staticPrefix, fileServer.ServeHTTP)
+}
 
-		middleware.EnableCORS(func(w http.ResponseWriter, r *http.Request) {
-			http.StripPrefix("/static/", http.FileServer(http.Dir(staticDir))).ServeHTTP(w, r)
-		})(w, r)
-	})
+func registerLeadRoutes() {
+	handleWithCORS("/upload-leads", handlers.UploadLeads)
+	handleWithCORS("/leads", handlers.GetLeads)
+	handleWithCORS("/create-lead", handlers.CreateLead)
+}
 
-	// Lead Management APIs
-	http.HandleFunc("/upload-leads", middleware.EnableCORS(handlers.UploadLeads))
-	http.HandleFunc("/leads", middleware.EnableCORS(handlers.GetLeads))
-	http.HandleFunc("/create-lead", middleware.EnableCORS(handlers.CreateLead))
+func registerCourseRoutes() {
+	handleWithCORS("/courses", handlers.GetCourses)
+	handleWithCORS("/course", handlers.GetCourseByID)
+	handleWithCORS("/create-course", handlers.CreateCourse)
+	handleWithCORS("/update-course", handlers.UpdateCourse)
+	handleWithCORS("/delete-course", handlers.DeleteCourse)
+}
 
-	// Course Management APIs
-	http.HandleFunc("/courses", middleware.EnableCORS(handlers.GetCourses))
-	http.HandleFunc("/course", middleware.EnableCORS(handlers.GetCourseByID))
-	http.HandleFunc("/create-course", middleware.EnableCORS(handlers.CreateCourse))
-	http.HandleFunc("/update-course", middleware.EnableCORS(handlers.UpdateCourse))
-	http.HandleFunc("/delete-course", middleware.EnableCORS(handlers.DeleteCourse))
+func registerCounsellorRoutes() {
+	handleWithCORS("/counsellors", handlers.GetCounsellors)
+	handleWithCORS("/create-counsellor", handlers.CreateCounsellor)
+	handleWithCORS("/update-counsellor", handlers.UpdateCounsellor)
+	handleWithCORS("/delete-counsellor", handlers.DeleteCounsellor)
+	handleWithCORS("/assign-lead", handlers.AssignLeadToCounsellor)
+}
 
-	// Counsellor Management APIs
-	http.HandleFunc("/counsellors", middleware.EnableCORS(handlers.GetCounsellors))
-	http.HandleFunc("/create-counsellor", middleware.EnableCORS(handlers.CreateCounsellor))
-	http.HandleFunc("/update-counsellor", middleware.EnableCORS(handlers.UpdateCounsellor))
-	http.HandleFunc("/delete-counsellor", middleware.EnableCORS(handlers.DeleteCounsellor))
-	http.HandleFunc("/assign-lead", middleware.EnableCORS(handlers.AssignLeadToCounsellor))
+func registerPaymentRoutes() {
+	handleWithCORS("/initiate-payment", handlers.InitiatePayment)
+	handleWithCORS("/verify-payment", handlers.VerifyPayment)
+	handleWithCORS("/payment-status", handlers.GetPaymentStatus)
 
-	// Payment APIs
-	http.HandleFunc("/initiate-payment", middleware.EnableCORS(handlers.InitiatePayment))
-	http.HandleFunc("/verify-payment", middleware.EnableCORS(handlers.VerifyPayment))
-	http.HandleFunc("/payment-status", middleware.EnableCORS(handlers.GetPaymentStatus))
-
-	// Razorpay Webhook - (server-to-server)
+	// Razorpay webhook is server-to-server, so it deliberately has no CORS.
 	http.HandleFunc("/razorpay/webhook", services.RazorpayWebhookHandler)
+}
 
-	// Interview & Application APIs
-	http.HandleFunc("/schedule-meet", middleware.EnableCORS(handlers.ScheduleMeet))
-	applicationService := services.NewApplicationService(services.NewSQLApplicationRepository(db.DB))
-	http.Handle("/application-action", middleware.EnableCORS(handlers.ApplicationActionHandler(applicationService)))
+// registerApplicationRoutes covers interview and application APIs.
+func registerApplicationRoutes() {
+	handleWithCORS("/schedule-meet", handlers.ScheduleMeet)
+	handleWithCORS("/application-action", handlers.ApplicationAction)
+}
 
-	// DLQ Management APIs
-	http.HandleFunc("/api/dlq/messages", middleware.EnableCORS(handlers.GetDLQMessages))
-	http.HandleFunc("/api/dlq/messages/retry/", middleware.EnableCORS(handlers.RetryDLQMessage))
-	http.HandleFunc("/api/dlq/messages/resolve/", middleware.EnableCORS(handlers.ResolveDLQMessage))
-	http.HandleFunc("/api/dlq/stats", middleware.EnableCORS(handlers.GetDLQStats))
+func registerDLQRoutes() {
+	handleWithCORS("/api/dlq/messages", handlers.GetDLQMessages)
+	handleWithCORS("/api/dlq/messages/retry/", handlers.RetryDLQMessage)
+	handleWithCORS("/api/dlq/messages/resolve/", handlers.ResolveDLQMessage)
+	handleWithCORS("/api/dlq/stats", handlers.GetDLQStats)
 }
