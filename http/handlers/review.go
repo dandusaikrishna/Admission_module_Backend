@@ -1,83 +1,67 @@
 package handlers
 
 import (
-	"admission-module/db"
 	"admission-module/http/response"
 	"admission-module/services"
-	"database/sql"
+	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 )
 
-// ApplicationActionHandler handles application accept/reject requests
-func ApplicationActionHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		response.ErrorResponse(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
+// ApplicationActionHandler handles application accept/reject requests.
+func ApplicationActionHandler(appService *services.ApplicationService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			response.ErrorResponse(w, http.StatusMethodNotAllowed, "Method not allowed")
+			return
+		}
 
-	var req struct {
-		StudentID        int    `json:"student_id"`
-		Status           string `json:"status"`
-		SelectedCourseID *int   `json:"selected_course_id,omitempty"`
-	}
+		var req struct {
+			StudentID        int    `json:"student_id"`
+			Status           string `json:"status"`
+			SelectedCourseID *int   `json:"selected_course_id,omitempty"`
+		}
 
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.ErrorResponse(w, http.StatusBadRequest, "Invalid request format")
-		return
-	}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			response.ErrorResponse(w, http.StatusBadRequest, "Invalid request format")
+			return
+		}
 
-	if req.Status != "ACCEPT" && req.Status != "REJECT" && req.Status != "ACCEPTED" && req.Status != "REJECTED" {
-		response.ErrorResponse(w, http.StatusBadRequest, "Invalid status. Must be ACCEPT, REJECT, ACCEPTED, or REJECTED")
-		return
-	}
+		if req.Status != "ACCEPT" && req.Status != "REJECT" && req.Status != "ACCEPTED" && req.Status != "REJECTED" {
+			response.ErrorResponse(w, http.StatusBadRequest, "Invalid status. Must be ACCEPT, REJECT, ACCEPTED, or REJECTED")
+			return
+		}
 
-	// Normalize status values
-	if req.Status == "ACCEPT" {
-		req.Status = "ACCEPTED"
-	} else if req.Status == "REJECT" {
-		req.Status = "REJECTED"
-	}
+		// Normalize status values.
+		if req.Status == "ACCEPT" {
+			req.Status = "ACCEPTED"
+		} else if req.Status == "REJECT" {
+			req.Status = "REJECTED"
+		}
 
-	if req.Status == "ACCEPTED" && req.SelectedCourseID == nil {
-		response.ErrorResponse(w, http.StatusBadRequest, "Selected course ID is required for acceptance")
-		return
-	}
+		if req.Status == "ACCEPTED" && req.SelectedCourseID == nil {
+			response.ErrorResponse(w, http.StatusBadRequest, "Selected course ID is required for acceptance")
+			return
+		}
 
-	// REQUIREMENT: Check if registration fee is PAID before allowing application status updates
-	var regPaymentStatus string
-	err := db.DB.QueryRow("SELECT status FROM registration_payment WHERE student_id = $1", req.StudentID).Scan(&regPaymentStatus)
-	if err == sql.ErrNoRows {
-		response.ErrorResponse(w, http.StatusBadRequest, "Registration payment record not found. Please complete registration fee payment first")
-		return
-	}
-	if err != nil {
-		response.ErrorResponse(w, http.StatusInternalServerError, "Error checking registration payment status")
-		return
-	}
-	if regPaymentStatus != "PAID" {
-		response.ErrorResponse(w, http.StatusBadRequest, "Application status cannot be updated. Registration payment status is "+regPaymentStatus+". Please complete registration fee payment first")
-		return
-	}
-
-	appService := services.NewApplicationService()
-
-	if req.Status == "ACCEPTED" {
-		handleApplicationAcceptance(w, appService, req.StudentID, *req.SelectedCourseID)
-	} else {
-		handleApplicationRejection(w, appService, req.StudentID)
+		if req.Status == "ACCEPTED" {
+			handleApplicationAcceptance(w, r.Context(), appService, req.StudentID, *req.SelectedCourseID)
+		} else {
+			handleApplicationRejection(w, r.Context(), appService, req.StudentID)
+		}
 	}
 }
 
-func handleApplicationAcceptance(w http.ResponseWriter, appService *services.ApplicationService, studentID, courseID int) {
-	result, err := appService.AcceptApplication(services.AcceptApplicationRequest{
+func handleApplicationAcceptance(w http.ResponseWriter, ctx context.Context, appService *services.ApplicationService, studentID, courseID int) {
+	result, err := appService.AcceptApplication(ctx, services.AcceptApplicationRequest{
 		StudentID:        studentID,
 		SelectedCourseID: courseID,
 	})
 	if err != nil {
 		log.Printf("Error accepting application: %v", err)
-		response.ErrorResponse(w, http.StatusInternalServerError, err.Error())
+		writeApplicationError(w, err)
 		return
 	}
 
@@ -105,13 +89,13 @@ func handleApplicationAcceptance(w http.ResponseWriter, appService *services.App
 	})
 }
 
-func handleApplicationRejection(w http.ResponseWriter, appService *services.ApplicationService, studentID int) {
-	result, err := appService.RejectApplication(services.RejectApplicationRequest{
+func handleApplicationRejection(w http.ResponseWriter, ctx context.Context, appService *services.ApplicationService, studentID int) {
+	result, err := appService.RejectApplication(ctx, services.RejectApplicationRequest{
 		StudentID: studentID,
 	})
 	if err != nil {
 		log.Printf("Error rejecting application: %v", err)
-		response.ErrorResponse(w, http.StatusInternalServerError, err.Error())
+		writeApplicationError(w, err)
 		return
 	}
 
@@ -131,6 +115,19 @@ func handleApplicationRejection(w http.ResponseWriter, appService *services.Appl
 	})
 }
 
-func ApplicationAction(w http.ResponseWriter, r *http.Request) {
-	ApplicationActionHandler(w, r)
+func writeApplicationError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, services.ErrInvalidApplicationRequest):
+		response.ErrorResponse(w, http.StatusBadRequest, "Invalid application request")
+	case errors.Is(err, services.ErrRegistrationPaymentNotFound):
+		response.ErrorResponse(w, http.StatusBadRequest, "Registration payment record not found. Please complete registration fee payment first")
+	case errors.Is(err, services.ErrRegistrationPaymentRequired):
+		response.ErrorResponse(w, http.StatusBadRequest, "Application status cannot be updated. Please complete registration fee payment first")
+	case errors.Is(err, services.ErrStudentNotFound):
+		response.ErrorResponse(w, http.StatusNotFound, "Student not found")
+	case errors.Is(err, services.ErrCourseNotFound):
+		response.ErrorResponse(w, http.StatusNotFound, "Course not found")
+	default:
+		response.ErrorResponse(w, http.StatusInternalServerError, "Unable to update application status")
+	}
 }
