@@ -1,18 +1,21 @@
 package utils
 
+import "admission-module/models"
+
 // Application Status Constants
 const (
-	StatusNew      = "NEW"
-	StatusPending  = "PENDING"
+	StatusNew      = models.ApplicationStatusNew
+	StatusPending  = models.ApplicationStatusPending
+	StatusAccepted = models.ApplicationStatusAccepted
+	StatusRejected = models.ApplicationStatusRejected
 	StatusPaid     = "PAID"
-	StatusAccepted = "ACCEPTED"
-	StatusRejected = "REJECTED"
 )
+
 // Lead Source Constants
 const (
-	SourceWebsite  = "website"
-	SourceReferral = "referral"
-	SourceCampaign = "campaign"
+	SourceWebsite  = models.LeadSourceWebsite
+	SourceReferral = models.LeadSourceReferral
+	SourceCampaign = models.LeadSourceCampaign
 	FacebookAds    = "facebook_ads"
 	GoogleAds      = "google_ads"
 )
