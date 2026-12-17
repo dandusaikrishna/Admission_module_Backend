@@ -112,7 +112,6 @@ func main() {
 // findProjectRoot walks up from start and returns the first directory containing go.mod.
 func findProjectRoot(start string) (string, error) {
 	dir := start
-
 	for {
 		goModPath := filepath.Join(dir, "go.mod")
 
@@ -121,12 +120,10 @@ func findProjectRoot(start string) (string, error) {
 		} else if !os.IsNotExist(err) {
 			return "", fmt.Errorf("stat %q: %w", goModPath, err)
 		}
-
 		parent := filepath.Dir(dir)
 		if parent == dir || strings.HasSuffix(dir, `:\`) || parent == "" {
 			break
 		}
-
 		dir = parent
 	}
 
