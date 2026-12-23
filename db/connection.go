@@ -34,7 +34,6 @@ func InitDB() error {
 	if err := createTables(); err != nil {
 		return fmt.Errorf("error creating tables: %w", err)
 	}
-
 	return nil
 }
 
