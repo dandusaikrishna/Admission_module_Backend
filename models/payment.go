@@ -7,7 +7,7 @@ type Payment struct {
 	StudentID       int       `json:"student_id"`
 	Amount          float64   `json:"amount"`
 	Status          string    `json:"status"`
-	PaymentType     string    `json:"payment_type"` // REGISTRATION or COURSE_FEE
+	PaymentType     string    `json:"payment_type"` // REGISTRATION or COURSE_FEE Static
 	Timestamp       time.Time `json:"timestamp"`
 	OrderID         string    `json:"order_id"`
 	PaymentID       string    `json:"payment_id"`
