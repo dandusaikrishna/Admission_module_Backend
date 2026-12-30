@@ -2,6 +2,11 @@
 
 ## Overview
 
+A fully deployed version of both the backend and frontend is available here:
+https://admission-module.vercel.app/
+
+Feel free to explore the live system for better understanding.
+
 The Admission Module is a comprehensive Go-based REST API service for managing student admissions with the following core features:
 
 - **Lead Management**: Create and manage student leads with counselor assignment
@@ -17,7 +22,7 @@ The Admission Module is a comprehensive Go-based REST API service for managing s
 - Database: PostgreSQL 12+
 - Message Broker: Apache Kafka
 - Email: SMTP via Gomail
-- Payment Gateway: Razorpay
+- Payment Gateway: Razorpay 
 - Meeting Scheduling: Google Meet API
 - Excel Processing: Excelize
 
@@ -28,6 +33,10 @@ The Admission Module is a comprehensive Go-based REST API service for managing s
 ---
 
 ## Screenshots
+
+
+### UI
+<img width="1512" height="982" alt="Screenshot 2026-11-30 at 12 21 39 AM" src="https://github.com/user-attachments/assets/4f4656af-e866-4d87-b0cd-c0693845a30f" />
 
 ### Payment Interfaces
 <img width="1360" height="640" alt="Payment Page" src="https://github.com/user-attachments/assets/7d1c6817-8e2e-4b35-b2e6-aa9b9eadcea0" />
@@ -218,130 +227,6 @@ For Gmail SMTP:
 
 ---
 
-## Database Schema
-
-### Core Tables
-
-#### 1. `student_lead` - Student Records
-```sql
-CREATE TABLE student_lead (
-    id SERIAL PRIMARY KEY,
-    name VARCHAR(255) NOT NULL,
-    email VARCHAR(255) NOT NULL UNIQUE,
-    phone VARCHAR(20) NOT NULL UNIQUE,
-    education VARCHAR(255),
-    lead_source VARCHAR(100),
-    counselor_id INTEGER REFERENCES counselor(id),
-    registration_fee_status VARCHAR(50) DEFAULT 'PENDING',
-    course_fee_status VARCHAR(50) DEFAULT 'PENDING',
-    meet_link TEXT,
-    application_status VARCHAR(50) DEFAULT 'NEW',
-    selected_course_id INTEGER REFERENCES course(id),
-    interview_scheduled_at TIMESTAMP,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-```
-
-#### 2. `registration_payment` - Registration Fees
-```sql
-CREATE TABLE registration_payment (
-    id SERIAL PRIMARY KEY,
-    student_id INTEGER NOT NULL UNIQUE REFERENCES student_lead(id) ON DELETE CASCADE,
-    amount NUMERIC(10, 2) NOT NULL,
-    status VARCHAR(50) DEFAULT 'PENDING',
-    order_id VARCHAR(255) UNIQUE,
-    payment_id VARCHAR(255),
-    razorpay_sign TEXT,
-    error_message TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-```
-
-#### 3. `course_payment` - Course Fees
-```sql
-CREATE TABLE course_payment (
-    id SERIAL PRIMARY KEY,
-    student_id INTEGER NOT NULL REFERENCES student_lead(id) ON DELETE CASCADE,
-    course_id INTEGER NOT NULL REFERENCES course(id) ON DELETE CASCADE,
-    amount NUMERIC(10, 2) NOT NULL,
-    status VARCHAR(50) DEFAULT 'PENDING',
-    order_id VARCHAR(255) UNIQUE,
-    payment_id VARCHAR(255),
-    razorpay_sign TEXT,
-    error_message TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT unique_student_course UNIQUE(student_id, course_id)
-);
-```
-
-#### 4. `counselor` - Counselor Profiles
-```sql
-CREATE TABLE counselor (
-    id SERIAL PRIMARY KEY,
-    name VARCHAR(255) NOT NULL,
-    email VARCHAR(255) NOT NULL UNIQUE,
-    phone VARCHAR(20),
-    assigned_count INTEGER DEFAULT 0,
-    max_capacity INTEGER DEFAULT 10,
-    is_referral_enabled BOOLEAN DEFAULT false,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-```
-
-#### 5. `course` - Available Courses
-```sql
-CREATE TABLE course (
-    id SERIAL PRIMARY KEY,
-    name VARCHAR(255) NOT NULL UNIQUE,
-    description TEXT,
-    fee NUMERIC(10, 2) NOT NULL,
-    duration VARCHAR(100),
-    is_active INTEGER DEFAULT 1,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-```
-
-#### 6. `dlq_messages` - Dead Letter Queue
-```sql
-CREATE TABLE dlq_messages (
-    id SERIAL PRIMARY KEY,
-    original_topic VARCHAR(255),
-    message_key VARCHAR(255),
-    message_value TEXT,
-    error_message TEXT,
-    status VARCHAR(50) DEFAULT 'FAILED',
-    retry_count INTEGER DEFAULT 0,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-```
-
-### Indexes for Performance
-```sql
-CREATE INDEX idx_student_lead_email ON student_lead(email);
-CREATE INDEX idx_student_lead_phone ON student_lead(phone);
-CREATE INDEX idx_student_lead_registration_status ON student_lead(registration_fee_status);
-CREATE INDEX idx_student_lead_course_status ON student_lead(course_fee_status);
-CREATE INDEX idx_student_lead_application_status ON student_lead(application_status);
-CREATE INDEX idx_student_lead_interview_scheduled ON student_lead(interview_scheduled_at);
-CREATE INDEX idx_student_lead_counselor_id ON student_lead(counselor_id);
-CREATE INDEX idx_registration_payment_student_id ON registration_payment(student_id);
-CREATE INDEX idx_registration_payment_order_id ON registration_payment(order_id);
-CREATE INDEX idx_registration_payment_status ON registration_payment(status);
-CREATE INDEX idx_course_payment_student_id ON course_payment(student_id);
-CREATE INDEX idx_course_payment_order_id ON course_payment(order_id);
-CREATE INDEX idx_course_payment_status ON course_payment(status);
-CREATE INDEX idx_dlq_messages_status ON dlq_messages(status);
-CREATE INDEX idx_dlq_messages_created_at ON dlq_messages(created_at);
-```
-
----
-
 ## Key Features
 
 ### 1. Asynchronous Email System
@@ -489,95 +374,11 @@ docker run -p 8080:8080 \
 
 ## Testing
 
-### Using cURL
-
-**Create Lead:**
-```bash
-curl -X POST http://localhost:8080/create-lead \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "John Doe",
-    "email": "john@example.com",
-    "phone": "+919876543210",
-    "education": "B.Tech",
-    "lead_source": "website"
-  }'
-```
-
-**Get All Leads:**
-```bash
-curl http://localhost:8080/leads
-```
-
-**Upload Leads (Excel):**
-```bash
-curl -X POST http://localhost:8080/upload-leads \
-  -F "file=@leads.xlsx"
-```
-
-**Initiate Payment:**
-```bash
-curl -X POST http://localhost:8080/initiate-payment \
-  -H "Content-Type: application/json" \
-  -d '{
-    "student_id": 1,
-    "payment_type": "REGISTRATION"
-  }'
-```
-
-**Verify Payment:**
-```bash
-curl -X POST http://localhost:8080/verify-payment \
-  -H "Content-Type: application/json" \
-  -d '{
-    "order_id": "order_Rh9Vc899yylv78",
-    "payment_id": "pay_Rh9Vc899yylv78",
-    "razorpay_signature": "9ef4dffbfd84f1318f6739a3ce19f9d85851857ae648f114332d8401e0949a3d"
-  }'
-```
-
 ### Using Postman
 1. Import `POSTMAN_COLLECTION.json`
 2. Set environment variables
 3. Execute test requests
 4. View response examples
-
----
-
-## Troubleshooting
-
-### Services Won't Start
-```bash
-# Check containers
-docker ps -a
-
-# View logs
-docker logs -f <container-name>
-
-# Restart services
-docker-compose restart
-```
-
-### Database Connection Failed
-- Verify PostgreSQL is running: `docker exec postgres psql -U postgres -c "SELECT 1"`
-- Check `DB_HOST`, `DB_PORT`, credentials in `.env`
-- Ensure database exists: `CREATE DATABASE admission_db;`
-
-### Kafka Consumer Not Processing Events
-- Check Kafka is running: `docker exec -it kafka bash`
-- List topics: `kafka-topics.sh --list --bootstrap-server localhost:9092`
-- Check logs: `go run ./cmd/server 2>&1 | grep -i kafka`
-
-### Emails Not Sending
-- Verify SMTP credentials in `.env`
-- Check Gmail: Enable "Less Secure App Access" or use app password
-- Check logs for SMTP errors
-- Verify Kafka consumer is running
-
-### Payment Verification Fails
-- Verify Razorpay credentials (test mode)
-- Check webhook logs in Razorpay dashboard
-- Ensure signature validation is correct
 
 ---
 
@@ -592,5 +393,5 @@ docker-compose restart
 ## License
 This project is proprietary and confidential.
 
-**Last Updated:** November 26, 2025  
-**Version:** 2.1.0
+**Last Updated:** December 11, 2026  
+**Version:** 3.1.0

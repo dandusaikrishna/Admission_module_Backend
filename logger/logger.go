@@ -14,17 +14,13 @@ import (
 type Level int
 
 const (
-	// DEBUG level for detailed debugging information
-	DEBUG Level = iota
-	// INFO level for general information
+	DEBUG Level = iota // detailed debugging information
 	INFO
-	// WARN level for warning messages
 	WARN
-	// ERROR level for error messages
 	ERROR
-	// FATAL level for fatal errors that cause program exit
-	FATAL
+	FATAL // fatal errors that cause program exit
 )
+ 
 
 // String returns the string representation of the log level
 func (l Level) String() string {
@@ -51,7 +47,6 @@ type Logger struct {
 	writer io.Writer
 }
 
-// Config holds the configuration for the logger
 type Config struct {
 	Level        Level
 	Output       io.Writer
@@ -158,7 +153,6 @@ func (l *Logger) WithCaller() *Logger {
 // WithFields creates a logger with structured fields (simple implementation)
 func (l *Logger) WithFields(fields map[string]interface{}) *Logger {
 	// For simplicity, we'll just prefix the message with fields
-	// In a real implementation, you might want to use a more sophisticated approach
 	prefix := ""
 	for k, v := range fields {
 		prefix += fmt.Sprintf("%s=%v ", k, v)

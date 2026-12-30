@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-
 	_ "github.com/lib/pq"
 )
 
@@ -35,12 +34,10 @@ func InitDB() error {
 	if err := createTables(); err != nil {
 		return fmt.Errorf("error creating tables: %w", err)
 	}
-
 	return nil
 }
 
 func createTables() error {
-	// Renamed: counsellors -> counselor
 	counselorTable := `
 	CREATE TABLE IF NOT EXISTS counselor (
 		id SERIAL PRIMARY KEY,
@@ -54,7 +51,6 @@ func createTables() error {
 		updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 	);`
 
-	// Renamed: courses -> course
 	courseTable := `
 	CREATE TABLE IF NOT EXISTS course (
 		id SERIAL PRIMARY KEY,

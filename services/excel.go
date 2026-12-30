@@ -68,19 +68,7 @@ func ParseExcel(filePath string) ([]models.Lead, error) {
 			continue
 		}
 
-		lead := models.Lead{
-			Name:       name,
-			Email:      email,
-			Phone:      phone,
-			Education:  education,
-			LeadSource: leadSource,
-		}
-
-		// Default lead source if empty
-		if lead.LeadSource == "" {
-			lead.LeadSource = "website" // default source
-			fmt.Printf("[DEBUG] Row %d: LeadSource was empty, setting default to 'website'\n", i+1)
-		}
+		lead := models.NewLead(name, email, phone, education, leadSource)
 
 		fmt.Printf("[DEBUG] Row %d parsed successfully\n", i+1)
 		leads = append(leads, lead)

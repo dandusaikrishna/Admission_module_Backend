@@ -107,10 +107,8 @@ func (s *LeadService) UploadLeads(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *LeadService) processAndInsertLead(ctx context.Context, lead *models.Lead) error {
-	// Set timestamps
 	now := time.Now()
-	lead.CreatedAt = now
-	lead.UpdatedAt = now
+	lead.SetDefaults(now)
 
 	// Validate lead data
 	if err := utils.ValidateLead(lead); err != nil {
@@ -241,11 +239,9 @@ func (s *LeadService) GetLeads(w http.ResponseWriter, r *http.Request) {
 
 	// Fetch and populate counselor details for each lead
 	for i := range leadResponses {
-		if leads[i].CounsellorID != nil && *leads[i].CounsellorID > 0 {
+		if leads[i].HasCounsellor() {
 			name, email, phone := utils.GetCounselorDetailsByID(ctx, s.db, leads[i].CounsellorID)
-			leadResponses[i].CounselorName = name
-			leadResponses[i].CounselorEmail = email
-			leadResponses[i].CounselorPhone = phone
+			leadResponses[i].SetCounsellorDetails(name, email, phone)
 		}
 	}
 

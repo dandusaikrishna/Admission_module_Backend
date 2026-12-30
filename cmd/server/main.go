@@ -17,7 +17,6 @@ import (
 )
 
 func main() {
-	// Determine project root by searching upward for go.mod
 	cwd, err := os.Getwd()
 	if err != nil {
 		log.Fatal("Error getting current working directory:", err)
@@ -35,10 +34,8 @@ func main() {
 	// Load configuration
 	config.LoadConfig()
 
-	// Initialize Kafka producer (non-fatal)
 	services.InitProducer()
 
-	// Initialize Kafka DLQ producer (non-fatal)
 	services.InitDLQProducer()
 
 	// Initialize and start Kafka consumer (non-fatal)
@@ -58,7 +55,6 @@ func main() {
 	}
 
 	// Register email processor for Kafka consumer
-	// This callback will be invoked when Kafka consumer receives email.send events
 	services.RegisterEmailProcessor(func(event map[string]interface{}) error {
 		recipient, ok := event["recipient"].(string)
 		if !ok || recipient == "" {
@@ -80,7 +76,6 @@ func main() {
 	})
 
 	// Register interview scheduler for Kafka consumer
-	// This callback will be invoked when Kafka consumer receives interview.schedule events
 	services.RegisterInterviewScheduler(func(studentID int, email string) error {
 		_, err := services.ScheduleMeet(studentID, email)
 		return err
@@ -101,7 +96,6 @@ func main() {
 	// Wait for shutdown signal
 	<-sigChan
 
-	// Stop DLQ auto-retry
 	services.StopDLQAutoRetry()
 
 	// Stop consumer gracefully
@@ -115,20 +109,26 @@ func main() {
 	}
 }
 
-// findProjectRoot walks up from start and returns the first directory containing go.mod
-func findProjectRoot(start string) string {
+// findProjectRoot walks up from start and returns the first directory containing go.mod.
+func findProjectRoot(start string) (string, error) {
 	dir := start
+
 	for {
-		// check for go.mod
-		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
-			return dir
+		goModPath := filepath.Join(dir, "go.mod")
+
+		if _, err := os.Stat(goModPath); err == nil {
+			return dir, nil
+		} else if !os.IsNotExist(err) {
+			return "", fmt.Errorf("stat %q: %w", goModPath, err)
 		}
-		// move up
+
 		parent := filepath.Dir(dir)
-		if parent == dir || strings.HasSuffix(dir, ":\\") || parent == "" {
+		if parent == dir || strings.HasSuffix(dir, `:\`) || parent == "" {
 			break
 		}
+
 		dir = parent
 	}
-	return ""
+
+	return "", fmt.Errorf("could not locate project root (go.mod) from %s", start)
 }

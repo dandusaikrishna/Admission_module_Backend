@@ -72,7 +72,6 @@
     <div id="response"></div>
 
     <script>
-        // Get the current domain dynamically (works for localhost, IP, or domain)
         const API_BASE_URL = window.location.protocol + '//' + window.location.host;
         
         function updateAmount() {
@@ -83,8 +82,7 @@
             const courseIdInput = document.getElementById('courseId');
             
             if (paymentType === 'REGISTRATION') {
-                // Registration: Show amount field, fixed at 1870
-                amountInput.value = 1870;
+                amountInput.value = 1879;
                 amountInput.disabled = true;
                 amountGroup.style.display = 'block';
                 courseIdGroup.style.display = 'none';
@@ -179,7 +177,7 @@
 
         function openRazorpayCheckout(orderData, paymentType, responseDiv) {
             const options = {
-                key: 'rzp_test_RcoABp810ZglpG', // Your Razorpay Key ID
+                key: 'rzp_test_Rtvf4vr6p3wEUO', // Your Razorpay Key ID
                 amount: orderData.amount * 100, // Amount in paise
                 currency: orderData.currency || 'INR',
                 name: "Sai Admissions",
