@@ -1,8 +1,8 @@
 package config
 
 import (
-	"os"
 	"github.com/joho/godotenv"
+	"os"
 )
 
 type Config struct {
@@ -16,11 +16,11 @@ type Config struct {
 	RazorpayKeySecret     string
 	RazorpayWebhookSecret string
 
-	SMTPHost  string
-	SMTPPort  string
-	SMTPUser  string
-	SMTPPass  string
-	EmailFrom string
+	SMTPHost      string
+	SMTPPort      string
+	SMTPUser      string
+	SMTPPass      string
+	EmailFrom     string
 	KafkaBrokers  string
 	KafkaTopic    string
 	KafkaDLQTopic string
@@ -30,9 +30,9 @@ var AppConfig Config
 
 func LoadConfig() {
 	envLocations := []string{
-		".env",                
-		"../config/.env",   
-		// "../../config/.env", 
+		".env",
+		"../config/.env",
+		// "../../config/.env",
 	}
 
 	for _, location := range envLocations {
@@ -45,7 +45,7 @@ func LoadConfig() {
 		DBHost:     getEnvWithDefault("DB_HOST", "localhost"),
 		DBPort:     getEnvWithDefault("DB_PORT", "5432"),
 		DBUser:     getEnvWithDefault("DB_USER", "postgres"),
-		DBPassword: getEnvWithDefault("DB_PASSWORD", "Sai@6303179072$"),
+		DBPassword: getEnvWithDefault("DB_PASSWORD", "postgres"),
 		DBName:     getEnvWithDefault("DB_NAME", "postgres"),
 
 		RazorpayKeyID:         os.Getenv("RazorpayKeyID"),
