@@ -2,36 +2,44 @@ package db
 
 import (
 	"admission-module/config"
+	"context"
 	"database/sql"
 	"fmt"
-	"io/ioutil"
-	"log"
 	"os"
 	"path/filepath"
-	"strings"
+	"runtime"
 	"time"
+
 	_ "github.com/lib/pq"
 )
 
 var DB *sql.DB
 
 func InitDB() error {
-	var err error
-	connStr := config.GetDBConnString()
+	connStr, err := config.GetDBConnString()
+	if err != nil {
+		return err
+	}
 
 	DB, err = sql.Open("postgres", connStr)
 	if err != nil {
 		return fmt.Errorf("error opening database: %w", err)
 	}
+	DB.SetMaxOpenConns(25)
+	DB.SetMaxIdleConns(10)
+	DB.SetConnMaxLifetime(30 * time.Minute)
 
-	// Test the connection
-	err = DB.Ping()
-	if err != nil {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err = DB.PingContext(ctx); err != nil {
+		_ = DB.Close()
+		DB = nil
 		return fmt.Errorf("error connecting to database: %w", err)
 	}
 
-	// Create tables
 	if err := createTables(); err != nil {
+		_ = DB.Close()
+		DB = nil
 		return fmt.Errorf("error creating tables: %w", err)
 	}
 	return nil
@@ -227,123 +235,125 @@ func createTables() error {
 
 	// Apply schema migrations
 	if err := applyMigrations(); err != nil {
-		log.Printf("Warning: Error applying migrations: %v", err)
+		return fmt.Errorf("error applying migrations: %w", err)
 	}
 
-	// Insert default dummy data if empty
+	// Insert default dummy data only in non-production environments.
 	if err := insertDefaultData(); err != nil {
-		log.Printf("Warning: Error inserting default data: %v", err)
+		return fmt.Errorf("error inserting default data: %w", err)
 	}
 
 	return nil
 }
 
 func applyMigrations() error {
-	// Find project root to resolve migration file path correctly
-	cwd, err := os.Getwd()
+	_, sourceFile, _, ok := runtime.Caller(0)
+	if !ok {
+		return fmt.Errorf("could not resolve migration source path")
+	}
+	migrationPath := filepath.Join(filepath.Dir(sourceFile), "migrations", "001_complete_schema.sql")
+
+	migrationSQL, err := os.ReadFile(migrationPath)
 	if err != nil {
-		log.Printf("Warning: Could not get working directory: %v", err)
-		return err
+		return fmt.Errorf("read migration %s: %w", migrationPath, err)
 	}
 
-	projectRoot := findProjectRoot(cwd)
-	if projectRoot == "" {
-		log.Printf("Warning: Could not find project root (go.mod not found)")
-		return fmt.Errorf("project root not found")
-	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
 
-	// Read and execute the single consolidated migration file
-	migrationFile := "001_complete_schema.sql"
-	migrationPath := filepath.Join(projectRoot, "db", "migrations", migrationFile)
-
-	// Read migration file
-	migrationSQL, err := ioutil.ReadFile(migrationPath)
+	tx, err := DB.BeginTx(ctx, nil)
 	if err != nil {
-		log.Printf("Warning: Could not read migration file at %s: %v", migrationPath, err)
-		return err
+		return fmt.Errorf("begin migration transaction: %w", err)
 	}
+	defer func() {
+		_ = tx.Rollback()
+	}()
 
-	// Execute migration
-	if _, err := DB.Exec(string(migrationSQL)); err != nil {
-		log.Printf("Warning: Error executing migration %s: %v", migrationFile, err)
-		return err
+	if _, err := tx.ExecContext(ctx, string(migrationSQL)); err != nil {
+		return fmt.Errorf("execute migration: %w", err)
 	}
-
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit migration: %w", err)
+	}
 	return nil
 }
 
-// findProjectRoot walks up from start and returns the first directory containing go.mod
-func findProjectRoot(start string) string {
-	dir := start
-	for {
-		// check for go.mod
-		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
-			return dir
-		}
-		// move up
-		parent := filepath.Dir(dir)
-		if parent == dir || strings.HasSuffix(dir, ":\\") || parent == "" {
-			break
-		}
-		dir = parent
-	}
-	return ""
-}
-
 func insertDefaultData() error {
-	now := time.Now().Format("2006-01-02 15:04:05")
+	if config.AppConfig.Environment == "production" {
+		return nil
+	}
+
+	now := time.Now()
+	tx, err := DB.Begin()
+	if err != nil {
+		return fmt.Errorf("begin default data transaction: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback()
+	}()
 
 	// Check if counselors exist
 	var counselorCount int
-	err := DB.QueryRow("SELECT COUNT(*) FROM counselor").Scan(&counselorCount)
+	err = tx.QueryRow("SELECT COUNT(*) FROM counselor").Scan(&counselorCount)
 	if err != nil {
 		return fmt.Errorf("error checking counselor count: %w", err)
 	}
 
 	if counselorCount == 0 {
-		counselorQueries := []string{
-			fmt.Sprintf(`INSERT INTO counselor (name, email, phone, assigned_count, max_capacity, is_referral_enabled, created_at, updated_at) 
-				VALUES ('Dr. Rishi Kumar', 'rishi@university.edu', '+919876543210', 0, 15, true, '%s', '%s')`, now, now),
-			fmt.Sprintf(`INSERT INTO counselor (name, email, phone, assigned_count, max_capacity, is_referral_enabled, created_at, updated_at) 
-				VALUES ('Prof. Priya Sharma', 'priya@university.edu', '+919876543211', 0, 15, false, '%s', '%s')`, now, now),
-			fmt.Sprintf(`INSERT INTO counselor (name, email, phone, assigned_count, max_capacity, is_referral_enabled, created_at, updated_at) 
-				VALUES ('Ms. Anjali Verma', 'anjali@university.edu', '+919876543212', 0, 12, true, '%s', '%s')`, now, now),
+		counselors := []struct {
+			name, email, phone string
+			maxCapacity        int
+			referralEnabled    bool
+		}{
+			{"Dr. Rishi Kumar", "rishi@university.edu", "+919876543210", 15, true},
+			{"Prof. Priya Sharma", "priya@university.edu", "+919876543211", 15, false},
+			{"Ms. Anjali Verma", "anjali@university.edu", "+919876543212", 12, true},
 		}
 
-		for _, query := range counselorQueries {
-			if _, err := DB.Exec(query); err != nil {
-				// Silently skip on error
+		for _, counselor := range counselors {
+			if _, err := tx.Exec(`
+				INSERT INTO counselor
+					(name, email, phone, assigned_count, max_capacity, is_referral_enabled, created_at, updated_at)
+				VALUES ($1, $2, $3, 0, $4, $5, $6, $6)`,
+				counselor.name, counselor.email, counselor.phone, counselor.maxCapacity,
+				counselor.referralEnabled, now); err != nil {
+				return fmt.Errorf("insert default counselor %q: %w", counselor.name, err)
 			}
 		}
 	}
 
 	// Check if courses exist
 	var courseCount int
-	err = DB.QueryRow("SELECT COUNT(*) FROM course").Scan(&courseCount)
+	err = tx.QueryRow("SELECT COUNT(*) FROM course").Scan(&courseCount)
 	if err != nil {
 		return fmt.Errorf("error checking course count: %w", err)
 	}
 
 	if courseCount == 0 {
-		courseQueries := []string{
-			fmt.Sprintf(`INSERT INTO course (name, description, fee, duration, is_active, created_at, updated_at) 
-				VALUES ('B.Tech Computer Science', 'Bachelor of Technology in Computer Science - 4 year program covering programming, databases, and software development', 125000.00, '4 Years', 1, '%s', '%s')`, now, now),
-			fmt.Sprintf(`INSERT INTO course (name, description, fee, duration, is_active, created_at, updated_at) 
-				VALUES ('M.Tech Information Technology', 'Master of Technology in IT - 2 year advanced program with specializations in AI, Cloud Computing', 75000.00, '2 Years', 1, '%s', '%s')`, now, now),
-			fmt.Sprintf(`INSERT INTO course (name, description, fee, duration, is_active, created_at, updated_at) 
-				VALUES ('MBA Business Administration', 'Master of Business Administration - 2 year program focusing on management, finance, and entrepreneurship', 200000.00, '2 Years', 1, '%s', '%s')`, now, now),
-			fmt.Sprintf(`INSERT INTO course (name, description, fee, duration, is_active, created_at, updated_at) 
-				VALUES ('B.S Electronics Engineering', 'Bachelor of Science in Electronics Engineering - 4 year program with focus on circuit design and embedded systems', 110000.00, '4 Years', 1, '%s', '%s')`, now, now),
-			fmt.Sprintf(`INSERT INTO course (name, description, fee, duration, is_active, created_at, updated_at) 
-				VALUES ('Diploma Data Science', 'Diploma in Data Science - 1 year intensive program covering analytics, machine learning, and big data', 50000.00, '1 Year', 1, '%s', '%s')`, now, now),
+		courses := []struct {
+			name, description, duration string
+			fee                         float64
+		}{
+			{"B.Tech Computer Science", "Bachelor of Technology in Computer Science - 4 year program covering programming, databases, and software development", "4 Years", 125000.00},
+			{"M.Tech Information Technology", "Master of Technology in IT - 2 year advanced program with specializations in AI, Cloud Computing", "2 Years", 75000.00},
+			{"MBA Business Administration", "Master of Business Administration - 2 year program focusing on management, finance, and entrepreneurship", "2 Years", 200000.00},
+			{"B.S Electronics Engineering", "Bachelor of Science in Electronics Engineering - 4 year program with focus on circuit design and embedded systems", "4 Years", 110000.00},
+			{"Diploma Data Science", "Diploma in Data Science - 1 year intensive program covering analytics, machine learning, and big data", "1 Year", 50000.00},
 		}
 
-		for _, query := range courseQueries {
-			if _, err := DB.Exec(query); err != nil {
-				// Silently skip on error
+		for _, course := range courses {
+			if _, err := tx.Exec(`
+				INSERT INTO course
+					(name, description, fee, duration, is_active, created_at, updated_at)
+				VALUES ($1, $2, $3, $4, 1, $5, $5)`,
+				course.name, course.description, course.fee, course.duration, now); err != nil {
+				return fmt.Errorf("insert default course %q: %w", course.name, err)
 			}
 		}
 	}
 
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit default data: %w", err)
+	}
 	return nil
 }

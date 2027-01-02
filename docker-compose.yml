@@ -3,7 +3,7 @@ services:
     image: postgres:15
     container_name: admission-module-postgres
     environment:
-      POSTGRES_PASSWORD: Sai@6303179072$
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the environment}
       POSTGRES_USER: postgres
       POSTGRES_DB: postgres
     ports:
