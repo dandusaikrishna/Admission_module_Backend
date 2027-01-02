@@ -144,7 +144,7 @@ CREATE TABLE IF NOT EXISTS dlq_messages (
 
 CREATE TABLE IF NOT EXISTS razorpay_webhooks (
     id              SERIAL PRIMARY KEY,
-    webhook_id      VARCHAR(255) UNIQUE NOT NULL,
+    webhook_id      VARCHAR(255) UNIQUE NOT NOT NULL,
     event_type      VARCHAR(100) NOT NULL,
     payload         JSONB NOT NULL,
     status          VARCHAR(50) DEFAULT 'RECEIVED',
